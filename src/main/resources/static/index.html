@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Manager</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f9;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .btn-add { background: #28a745; color: white; }
+        .btn-edit { background: #ffc107; }
+        .btn-delete { background: #dc3545; color: white; }
+        .btn-primary { background: #007bff; color: white; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        tr:hover {
+            background: #f1f1f1;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="card">
+    <h2>Add / Update Student</h2>
+
+    <input type="hidden" id="studentId">
+
+    <input type="text" id="name" placeholder="Name">
+    <input type="email" id="email" placeholder="Email">
+    <input type="number" id="age" placeholder="Age">
+    <input type="text" id="course" placeholder="Course">
+
+    <button class="btn-add" onclick="saveStudent()">Save</button>
+</div>
+
+<div class="card">
+    <h2>Search & Sort</h2>
+
+    <input type="text" id="search" placeholder="Search by name">
+    <button class="btn-primary" onclick="searchStudents()">Search</button>
+    <button class="btn-primary" onclick="sortAsc()">Sort A-Z</button>
+    <button onclick="getStudents()">Show All</button>
+</div>
+
+<div class="card">
+    <h2>Students</h2>
+
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Age</th>
+            <th>Course</th>
+            <th>Action</th>
+        </tr>
+        </thead>
+        <tbody id="studentTable"></tbody>
+    </table>
+
+    <br>
+    <button onclick="prevPage()">Prev</button>
+    <span id="pageInfo"></span>
+    <button onclick="nextPage()">Next</button>
+</div>
+
+<script>
+    const BASE_URL = "http://localhost:8080/students";
+
+    let currentPage = 0;
+    let pageSize = 3;
+
+    window.onload = getStudents;
+
+    // 📄 Load
+    function getStudents() {
+        fetch(`${BASE_URL}?page=${currentPage}&size=${pageSize}`)
+            .then(res => res.json())
+            .then(data => {
+                showData(data);
+                document.getElementById("pageInfo").innerText = "Page: " + currentPage;
+            });
+    }
+
+    // 🔍 Search
+    function searchStudents() {
+        const name = document.getElementById("search").value;
+
+        fetch(`${BASE_URL}/search?name=${name}`)
+            .then(res => res.json())
+            .then(showData);
+    }
+
+    // 🔤 Sort
+    function sortAsc() {
+        fetch(`${BASE_URL}/sort`)
+            .then(res => res.json())
+            .then(showData);
+    }
+
+    // 🧠 Display
+    function showData(data) {
+        let table = "";
+
+        data.forEach(s => {
+            table += `
+            <tr>
+                <td>${s.id}</td>
+                <td>${s.name}</td>
+                <td>${s.email}</td>
+                <td>${s.age}</td>
+                <td>${s.course}</td>
+                <td>
+                    <button class="btn-edit" onclick="editStudent(${s.id}, '${s.name}', '${s.email}', ${s.age}, '${s.course}')">Edit</button>
+                    <button class="btn-delete" onclick="deleteStudent(${s.id})">Delete</button>
+                </td>
+            </tr>
+            `;
+        });
+
+        document.getElementById("studentTable").innerHTML = table;
+    }
+
+    // ✏️ Fill form for edit
+    function editStudent(id, name, email, age, course) {
+        document.getElementById("studentId").value = id;
+        document.getElementById("name").value = name;
+        document.getElementById("email").value = email;
+        document.getElementById("age").value = age;
+        document.getElementById("course").value = course;
+    }
+
+    // 💾 Save (ADD + UPDATE)
+    function saveStudent() {
+        const id = document.getElementById("studentId").value;
+
+        const student = {
+            name: document.getElementById("name").value,
+            email: document.getElementById("email").value,
+            age: parseInt(document.getElementById("age").value),
+            course: document.getElementById("course").value
+        };
+
+        if (id) {
+            // UPDATE
+            fetch(`${BASE_URL}/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(student)
+            }).then(() => resetForm());
+        } else {
+            // ADD
+            fetch(BASE_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(student)
+            }).then(() => resetForm());
+        }
+    }
+
+    // ❌ Delete
+    function deleteStudent(id) {
+        fetch(`${BASE_URL}/${id}`, { method: "DELETE" })
+            .then(() => getStudents());
+    }
+
+    // 🔄 Reset form
+    function resetForm() {
+        document.getElementById("studentId").value = "";
+        document.getElementById("name").value = "";
+        document.getElementById("email").value = "";
+        document.getElementById("age").value = "";
+        document.getElementById("course").value = "";
+        getStudents();
+    }
+
+    // ⬅️ Prev
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            getStudents();
+        }
+    }
+
+    // ➡️ Next
+    function nextPage() {
+        currentPage++;
+        getStudents();
+    }
+</script>
+
+</body>
+</html>
